@@ -1,0 +1,40 @@
+name: G6-9 0133120 mini1 1by1 replay
+on:
+  push:
+    branches: [ci/verify-g6-9-0133120-mini1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mini:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        start: [304, 312, 320, 328, 352, 360, 416, 424, 496, 504, 528, 536, 560, 568, 1216, 1224, 1232, 1240]
+    name: Mini 0133120 / ${{ matrix.start }}
+    env:
+      LEAN_NUM_THREADS: 4
+      START: ${{ matrix.start }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - run: python3 -B scripts/g6_0133120_mini_hosted.py mini --start "$START" --count 8
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sharp-0133120-mini-${{ matrix.start }}
+          path: cloud-replay.tar.gz
+          if-no-files-found: error
+          retention-days: 3
