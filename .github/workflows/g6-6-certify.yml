@@ -1,0 +1,41 @@
+name: G6-6 full-domain hosted assembly
+on:
+  push:
+    branches: [ci/certify-g6-6]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  certify_g4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    name: Certify G6-6 (g4 full domain)
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: true
+          test: false
+          lint: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47641256012
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: shard-g4-*
+          path: cloud-artifacts
+      - run: python3 -B scripts/g6_full_domain_hosted.py certify --pot g4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: certified-g4-report
+          path: certified-g4-report.json
+          if-no-files-found: error
+          retention-days: 5
