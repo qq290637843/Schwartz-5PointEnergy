@@ -1,0 +1,71 @@
+name: G6-9 0133120 hosted certify
+on:
+  push:
+    branches: [ci/certify-g6-9-0133120]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  certify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    name: Certify g10Sharp-root0-0133120
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47656201036
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47661982597
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47671739691
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47675890714
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47678210181
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47680775680
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47683849110
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: sharp-0133120-*
+          path: cloud-artifacts/run-6
+      - run: python3 -B scripts/g6_0133120_mini_hosted.py certify --artifacts cloud-artifacts
