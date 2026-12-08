@@ -1,0 +1,167 @@
+name: G6-7 full-domain verify
+on:
+  push:
+    branches: [ci/verify-g6-7-full]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards_g5Flat }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: plan
+        run: python3 -B scripts/g6_full_domain_hosted.py plan --pot g5Flat --skip-stem g5Flat_root0_0133131
+
+  reuse_33_shards:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    name: Shard ${{ matrix.shard.id }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 47928475762
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: shard-${{ matrix.shard.id }}
+          path: .
+      - run: test -s shard-oleans.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shard-${{ matrix.shard.id }}
+          path: shard-oleans.tar.gz
+
+  prep_0133131_base:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - run: python3 -B scripts/g6_full_domain_hosted.py prep-0133131-base
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prep-0133131-base
+          path: prep-base.tar.gz
+
+  prep_0133131_parts:
+    needs: prep_0133131_base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part:
+          - name: part-0-dual
+            targets: DualReplacement
+          - name: part-1-c334
+            targets: Replay334
+          - name: part-2-c361
+            targets: Replay361
+          - name: part-3-c766
+            targets: Replay766 Replay767
+          - name: part-4-c1152
+            targets: Replay1152 Replay1153
+          - name: part-5-c1534
+            targets: Replay1534 Replay1535
+    name: Prep 0133131 ${{ matrix.part.name }}
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: prep-0133131-base
+          path: prep-in
+      - run: python3 -B scripts/g6_full_domain_hosted.py prep-0133131-part --artifacts prep-in --targets ${{ matrix.part.targets }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prep-0133131-${{ matrix.part.name }}
+          path: prep-part.tar.gz
+
+  build_shard_009:
+    needs: prep_0133131_parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    name: Shard g5Flat-batch-009
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: prep-0133131-*
+          path: prep-in
+      - run: python3 -B scripts/g6_full_domain_hosted.py assemble-0133131 --artifacts prep-in
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shard-g5Flat-batch-009
+          path: shard-oleans.tar.gz
+
+  certify:
+    needs: [reuse_33_shards, build_shard_009]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    name: Certify G6-7
+    env:
+      LEAN_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: shard-g5Flat-*
+          path: cloud-artifacts/current
+      - run: python3 -B scripts/g6_full_domain_hosted.py certify --pot g5Flat --artifacts cloud-artifacts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: certified-g5Flat-report
+          path: certified-g5Flat-report.json
